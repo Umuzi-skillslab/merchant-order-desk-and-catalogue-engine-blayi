@@ -4,7 +4,7 @@ public class CardPayment implements PaymentMethod {
 
     @Override
     public boolean processPayment(double amount) {
-        if (!Double.isFinite(amount) || amount <= 0) {
+        if (!PaymentAmounts.isValid(amount)) {
             System.out.println("Card payment requires a valid positive amount.");
             return false;
         }
