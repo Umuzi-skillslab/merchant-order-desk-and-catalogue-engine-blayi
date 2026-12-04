@@ -2,8 +2,6 @@ package com.paynestsystem.domain;
 
 import org.junit.jupiter.api.Test;
 
-import com.paynestsystem.domain.OrderItem;
-import com.paynestsystem.domain.Product;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
