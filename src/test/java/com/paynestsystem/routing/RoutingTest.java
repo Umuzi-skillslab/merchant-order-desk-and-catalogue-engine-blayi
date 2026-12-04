@@ -185,11 +185,17 @@ class RoutingTest {
 
     @Test
     void routingDoesNotProcessPaymentAndDeclineDoesNotTriggerARetry() {
-        b.setPaymentSuccessful(false);
-        RouteDecision decision = route("1500", "FNB");
-        assertSame(b, decision.getSelectedProvider());
+        CountingProvider provider = new CountingProvider();
+        RoutingEngine engine = RoutingSetup.create(config, List.of(a, provider));
+        Transaction payment = transaction("1500", "FNB");
+
+        RouteDecision decision = engine.route(payment);
+
+        assertSame(provider, decision.getSelectedProvider());
+        assertEquals(0, provider.calls);
         assertFalse(decision.isFallbackUsed());
-        assertFalse(b.process(transaction("1500", "FNB")));
+        assertFalse(provider.process(payment));
+        assertEquals(1, provider.calls);
         assertFalse(decision.getAppliedRules().contains("FALLBACK_A"));
     }
 
@@ -210,6 +216,41 @@ class RoutingTest {
         assertThrows(UnsupportedOperationException.class, () -> decision.getAppliedRules().clear());
     }
 
+    @Test
+    void unmatchedRulesDoNotSilentlySelectTheFirstProvider() {
+        RoutingEngine engine = new DefaultRoutingEngine(config,
+                List.of(new AmountRoutingRule(10, "A", config, true)), List.of(a, b));
+        RouteDecision decision = engine.route(transaction("1500", "FNB"));
+        assertNull(decision.getSelectedProvider());
+        assertFalse(decision.isFallbackUsed());
+        assertEquals(List.of("BANK_SUPPORT", "AMOUNT_A_BELOW"), decision.getAppliedRules());
+        assertTrue(decision.getReason().contains("No primary provider qualified"));
+    }
+
+    @Test
+    void unrelatedProviderOutageDoesNotTurnPrimarySelectionIntoFallback() {
+        a.setAvailable(false);
+        RouteDecision decision = route("1500", "FNB");
+        assertSame(b, decision.getSelectedProvider());
+        assertFalse(decision.isFallbackUsed());
+        assertEquals(List.of("BANK_SUPPORT", "AMOUNT_A_BELOW", "AMOUNT_B_AT_OR_ABOVE"),
+                decision.getAppliedRules());
+    }
+
+    private static class CountingProvider extends com.paynestsystem.providers.BasePaymentProvider {
+        private int calls;
+
+        CountingProvider() {
+            super("B", true, false);
+        }
+
+        @Override
+        public boolean process(Transaction transaction) {
+            calls++;
+            return super.process(transaction);
+        }
+    }
+
     private static class NamedRule implements RoutingRule {
         private final String name;
         private final String providerId;
@@ -227,3 +268,4 @@ class RoutingTest {
         public boolean process(Transaction transaction) { return true; }
     }
 }
+

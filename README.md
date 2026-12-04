@@ -1,9 +1,5 @@
 # PayNest: Order Desk, Checkout and Routing
 
-Plain Java 21, Maven and JUnit 5. All payments are simulations; no real money moves.
-The existing Capstone 1 and 3 features remain available. Capstone 4 adds bank-scoped
-provider selection, an amount-based risk label and a readable decision audit.
-
 ## Run
 
 Run commands from the folder containing `pom.xml`:
@@ -12,8 +8,8 @@ Run commands from the folder containing `pom.xml`:
 mvn clean test
 ```
 
-There are currently 49 tests, including the original 20 checkout/domain tests.
-If Windows or OneDrive locks `target`, stop running Java sessions and retry.
+There are currently 51 tests including the original 20 checkout/domain tests.
+If Windows or OneDrive locks `target` stop running Java sessions and retry.
 `mvn test` runs the tests without the clean step.
 
 Original invoice and card checkout:
@@ -29,10 +25,6 @@ mvn compile
 java -cp target/classes com.paynestsystem.app.RoutingDemo
 ```
 
-The routing demo includes a low amount, unsupported bank, fallback, high risk,
-provider decline and both providers unavailable. Its fixed timestamp makes the
-examples repeatable. Risk is evaluated before any provider processes a payment.
-
 ## Capstone 3
 
 `Product`, `Customer`, `OrderItem` and `Order` model the order. A line subtotal is
@@ -40,11 +32,11 @@ unit price multiplied by quantity; the total is the sum of line subtotals.
 `OrderService` prints the invoice. The sample totals R12700.
 
 `Order.checkout` calculates the total once and passes it to `PaymentProcessor`.
-The processor depends on `PaymentMethod`, rather than a card/EFT/wallet class.
+The processor depends on `PaymentMethod` rather than a card/EFT/wallet class.
 It reports success or failure; failed payments do not claim order completion.
 `PaymentAmounts` contains the shared finite, positive-amount check.
 
-To try another rail, replace the CardPayment import and construction in
+To try another rail replace the CardPayment import and construction in
 `PayNestApplication`. EFT:
 
 ```java
@@ -101,11 +93,11 @@ provider a different bank set.
 1. Run `BANK_SUPPORT` first. Unsupported bank: no provider, fallback false, reason names the bank.
 2. Run primary rules at priority 10. Below R1000 prefers A; R1000 or above prefers B.
 3. Within a phase, lower priority numbers run first. Ties use configured provider
-   preference A then B, then alphabetical rule name. Input list order is not policy.
+   preference A then B then alphabetical rule name. Input list order is not policy.
 4. Stop at the first matching rule with a bank-compatible, available provider.
 5. If no primary qualifies, run fallback rules at priority 100. These require bank
    compatibility and availability but do not restrict the amount range.
-6. When a fallback provider is selected, fallbackUsed is true and the reason
+6. When a fallback provider is selected fallbackUsed is true and the reason
    includes why primary selection failed. When none is available, return no provider
    and fallbackUsed false: a fallback search occurred but no fallback was used.
 
@@ -172,3 +164,4 @@ threshold without updating the declared policy breaks that regression. Another
 test verifies a deliberately configured R2000 threshold changes selection.
 Console tests verify both successful and failed Capstone 3 completion messages,
 rail/amount wording, the logger and all routing demonstration scenarios.
+
