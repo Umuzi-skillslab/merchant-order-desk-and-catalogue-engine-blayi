@@ -68,18 +68,20 @@ class ConsoleOutputTest {
     @Test
     void loggerPrintsOneReadableLineForEveryDecision() {
         RoutingEngine engine = RoutingSetup.create(new RoutingConfig(), List.of(new ProviderA(), new ProviderB()));
-        RouteDecision decision = engine.route(new Transaction(new BigDecimal("500"), "FNB", Instant.EPOCH));
+        Transaction transaction = new Transaction(new BigDecimal("500"), "FNB", Instant.EPOCH);
+        RouteDecision decision = engine.route(transaction);
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         PrintStream original = System.out;
         try (PrintStream captured = new PrintStream(bytes, true, StandardCharsets.UTF_8)) {
             System.setOut(captured);
-            new DecisionLogger().log(decision);
+            new DecisionLogger().log(transaction, decision);
         } finally {
             System.setOut(original);
         }
         String output = bytes.toString(StandardCharsets.UTF_8);
         assertEquals(1, output.lines().count());
         assertTrue(output.contains("provider=A fallback=false rules=[BANK_SUPPORT, AMOUNT_A_BELOW]"));
+        assertTrue(output.contains("amount=500 bank=FNB timestamp=1970-01-01T00:00:00Z"));
         assertTrue(output.contains("reason="));
         assertFalse(output.contains("TODO"));
     }
@@ -103,4 +105,47 @@ class ConsoleOutputTest {
         assertTrue(output.contains("Both providers unavailable"));
         assertEquals(6, output.lines().filter(line -> line.startsWith("[RouteDecision]")).count());
     }
+    @Test
+    void everyAuditLineContainsReplayInputsForPrimaryUnsupportedAndFallback() {
+        ProviderA providerA = new ProviderA();
+        RoutingEngine engine = RoutingSetup.create(new RoutingConfig(), List.of(providerA, new ProviderB()));
+        Transaction supported = new Transaction(new BigDecimal("500.00"), "FNB", Instant.EPOCH);
+        Transaction unsupported = new Transaction(new BigDecimal("500.00"), "UNKNOWN", Instant.EPOCH);
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        PrintStream original = System.out;
+        try (PrintStream captured = new PrintStream(bytes, true, StandardCharsets.UTF_8)) {
+            System.setOut(captured);
+            DecisionLogger logger = new DecisionLogger();
+            logger.log(supported, engine.route(supported));
+            logger.log(unsupported, engine.route(unsupported));
+            providerA.setAvailable(false);
+            logger.log(supported, engine.route(supported));
+        } finally {
+            System.setOut(original);
+        }
+        String[] lines = bytes.toString(StandardCharsets.UTF_8).strip().split("\\R");
+        assertEquals(3, lines.length);
+        for (String line : lines) {
+            assertTrue(line.contains("amount=500.00"));
+            assertTrue(line.contains("timestamp=1970-01-01T00:00:00Z"));
+            assertTrue(line.contains("bank="));
+            assertTrue(line.contains("rules="));
+            assertTrue(line.contains("reason="));
+        }
+        assertTrue(lines[0].contains("provider=A fallback=false"));
+        assertTrue(lines[1].contains("bank=UNKNOWN"));
+        assertTrue(lines[1].contains("provider=NONE fallback=false"));
+        assertTrue(lines[2].contains("provider=B fallback=true"));
+    }
+
+    @Test
+    void loggerRejectsMissingReplayInputs() {
+        DecisionLogger logger = new DecisionLogger();
+        Transaction transaction = new Transaction(BigDecimal.ONE, "FNB", Instant.EPOCH);
+        assertThrows(IllegalArgumentException.class, () -> logger.log(transaction, null));
+        RouteDecision decision = new RouteDecision(null, "No provider", List.of("BANK_SUPPORT"), false);
+        assertThrows(IllegalArgumentException.class, () -> logger.log(null, decision));
+    }
 }
+
+

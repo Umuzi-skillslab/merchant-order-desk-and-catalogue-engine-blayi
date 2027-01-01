@@ -251,6 +251,60 @@ class RoutingTest {
         }
     }
 
+    @Test
+    void providerCIsRegisteredThroughNormalApplicationSetup() {
+        RoutingConfig extended = new RoutingConfig(new BigDecimal("1000"), new BigDecimal("1000"),
+                new BigDecimal("10000"), List.of("A", "B", "C"),
+                Map.of("A", Set.of("ABSA"), "B", Set.of("ABSA"), "C", Set.of("FNB")));
+        extended.setAmountRule("C", true);
+        PaymentProvider c = new TestProviderC();
+        RoutingEngine engine = RoutingSetup.create(extended, List.of(a, b, c));
+        RouteDecision decision = engine.route(transaction("500", "FNB"));
+        assertSame(c, decision.getSelectedProvider());
+        assertFalse(decision.isFallbackUsed());
+        assertEquals(List.of("BANK_SUPPORT", "AMOUNT_A_BELOW", "AMOUNT_B_AT_OR_ABOVE",
+                "AMOUNT_C_BELOW"), decision.getAppliedRules());
+    }
+
+    @Test
+    void bankSupportedOnlyByUnregisteredProviderIsUnsupported() {
+        RoutingConfig banks = new RoutingConfig(new BigDecimal("1000"), new BigDecimal("1000"),
+                new BigDecimal("10000"), List.of("A", "B"),
+                Map.of("A", Set.of("FNB"), "B", Set.of("ABSA")));
+        RoutingEngine engine = RoutingSetup.create(banks, List.of(a));
+        RouteDecision decision = engine.route(transaction("500", "ABSA"));
+        assertNull(decision.getSelectedProvider());
+        assertFalse(decision.isFallbackUsed());
+        assertEquals("Unsupported bank: ABSA", decision.getReason());
+        assertEquals(List.of("BANK_SUPPORT"), decision.getAppliedRules());
+    }
+
+    @Test
+    void unavailableRegisteredProviderDoesNotMakeItsBankUnsupported() {
+        RoutingConfig banks = new RoutingConfig(new BigDecimal("1000"), new BigDecimal("1000"),
+                new BigDecimal("10000"), List.of("B"), Map.of("B", Set.of("ABSA")));
+        b.setAvailable(false);
+        RouteDecision decision = RoutingSetup.create(banks, List.of(b))
+                .route(transaction("1500", "ABSA"));
+        assertNull(decision.getSelectedProvider());
+        assertFalse(decision.isFallbackUsed());
+        assertTrue(decision.getReason().contains("Bank supported: ABSA"));
+        assertTrue(decision.getReason().contains("provider B is unavailable"));
+        assertFalse(decision.getReason().contains("Unsupported bank"));
+    }
+
+    @Test
+    void providerWithoutPrimaryAmountRuleIsExplicitlyFallbackOnly() {
+        RoutingConfig extended = new RoutingConfig(new BigDecimal("1000"), new BigDecimal("1000"),
+                new BigDecimal("10000"), List.of("C"), Map.of("C", Set.of("FNB")));
+        PaymentProvider c = new TestProviderC();
+        RouteDecision decision = RoutingSetup.create(extended, List.of(c))
+                .route(transaction("500", "FNB"));
+        assertSame(c, decision.getSelectedProvider());
+        assertTrue(decision.isFallbackUsed());
+        assertEquals(List.of("BANK_SUPPORT", "FALLBACK_C"), decision.getAppliedRules());
+    }
+
     private static class NamedRule implements RoutingRule {
         private final String name;
         private final String providerId;
@@ -268,4 +322,5 @@ class RoutingTest {
         public boolean process(Transaction transaction) { return true; }
     }
 }
+
 
