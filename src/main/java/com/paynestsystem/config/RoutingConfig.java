@@ -15,6 +15,7 @@ public class RoutingConfig {
     private final BigDecimal highRiskThreshold;
     private final List<String> providerPriority;
     private final Map<String, Set<String>> supportedBanks;
+    private final Map<String, Boolean> amountRules;
 
     public RoutingConfig() {
         this(new BigDecimal("1000.00"), new BigDecimal("1000.00"),
@@ -47,6 +48,14 @@ public class RoutingConfig {
         this.highRiskThreshold = highRiskThreshold;
         this.providerPriority = new ArrayList<>();
         this.supportedBanks = new HashMap<>();
+        this.amountRules = new HashMap<>();
+        // The default policy belongs in configuration, not in application setup.
+        if (providerPriority.contains("A")) {
+            this.amountRules.put("A", true);
+        }
+        if (providerPriority.contains("B")) {
+            this.amountRules.put("B", false);
+        }
         for (String id : providerPriority) {
             if (id == null || id.isBlank() || this.providerPriority.contains(id)) {
                 throw new IllegalArgumentException("Provider IDs must be non-empty and unique.");
@@ -96,6 +105,19 @@ public class RoutingConfig {
         return banks != null && bank != null && banks.contains(normaliseBank(bank));
     }
 
+    // Register before building the engine: true means below the threshold;
+    // false means at or above it. A provider without a primary rule is fallback-only.
+    public void setAmountRule(String providerId, boolean belowThreshold) {
+        if (!providerPriority.contains(providerId)) {
+            throw new IllegalArgumentException("Unknown provider ID: " + providerId);
+        }
+        amountRules.put(providerId, belowThreshold);
+    }
+
+    public Boolean getAmountRule(String providerId) {
+        return amountRules.get(providerId);
+    }
+
     public boolean isBankSupported(String bank) {
         for (String id : providerPriority) {
             if (supportsBank(id, bank)) {
@@ -105,3 +127,4 @@ public class RoutingConfig {
         return false;
     }
 }
+

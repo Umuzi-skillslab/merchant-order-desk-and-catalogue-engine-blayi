@@ -22,10 +22,11 @@ public class DefaultRoutingEngine implements RoutingEngine {
             throw new IllegalArgumentException("Configuration, rules and providers are required.");
         }
         this.config = config;
-        this.bankSupportRule = new BankSupportRule(config);
+
         this.rules = new ArrayList<>(rules);
         this.providers = new ArrayList<>(providers);
         validateSetup();
+        this.bankSupportRule = new BankSupportRule(config, this.providers);
         sortRules();
     }
 
@@ -141,3 +142,4 @@ public class DefaultRoutingEngine implements RoutingEngine {
         throw new IllegalStateException("Provider not found: " + id);
     }
 }
+

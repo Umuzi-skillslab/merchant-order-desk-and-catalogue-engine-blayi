@@ -10,14 +10,24 @@ import com.paynestsystem.rules.RoutingRule;
 import java.util.ArrayList;
 import java.util.List;
 
-// Application wiring: new providers and rules are connected here, not in the engine.
 public class RoutingSetup {
     public static RoutingEngine create(RoutingConfig config, List<PaymentProvider> providers) {
+        if (config == null || providers == null) {
+            throw new IllegalArgumentException("Configuration and providers are required.");
+        }
         List<RoutingRule> rules = new ArrayList<>();
-        rules.add(new AmountRoutingRule(config.getPrimaryRulePriority(), "A", config, true));
-        rules.add(new AmountRoutingRule(config.getPrimaryRulePriority(), "B", config, false));
-        rules.add(new FallbackRule(config.getFallbackRulePriority(), "A", config));
-        rules.add(new FallbackRule(config.getFallbackRulePriority(), "B", config));
+        for (PaymentProvider provider : providers) {
+            if (provider == null) {
+                throw new IllegalArgumentException("Provider cannot be null.");
+            }
+            String id = provider.getId();
+            Boolean belowThreshold = config.getAmountRule(id);
+            if (belowThreshold != null) {
+                rules.add(new AmountRoutingRule(
+                        config.getPrimaryRulePriority(), id, config, belowThreshold));
+            }
+            rules.add(new FallbackRule(config.getFallbackRulePriority(), id, config));
+        }
         return new DefaultRoutingEngine(config, rules, providers);
     }
 }

@@ -45,7 +45,7 @@ public class RoutingDemo {
         System.out.println("Scenario: " + scenario + " | amount=R"
                 + transaction.getAmount().toPlainString() + " | bank="
                 + transaction.getBank() + " | time=" + transaction.getTimestamp() + " | risk=" + risk);
-        new DecisionLogger().log(decision);
+        new DecisionLogger().log(transaction, decision);
         PaymentProvider provider = decision.getSelectedProvider();
         if (provider == null) {
             System.out.println("Payment not processed: no provider selected.");
@@ -57,3 +57,4 @@ public class RoutingDemo {
         System.out.println();
     }
 }
+

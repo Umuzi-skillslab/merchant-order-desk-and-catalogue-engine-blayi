@@ -1,17 +1,22 @@
 package com.paynestsystem.routing;
 
+import com.paynestsystem.domain.Transaction;
+
 public class DecisionLogger {
-    public void log(RouteDecision decision) {
-        if (decision == null) {
-            throw new IllegalArgumentException("Routing decision cannot be null.");
+    public void log(Transaction transaction, RouteDecision decision) {
+        if (transaction == null || decision == null) {
+            throw new IllegalArgumentException("Transaction and routing decision are required.");
         }
         String provider = "NONE";
         if (decision.getSelectedProvider() != null) {
             provider = decision.getSelectedProvider().getId();
         }
-        System.out.println("[RouteDecision] provider=" + provider
+        System.out.println("[RouteDecision] amount=" + transaction.getAmount().toPlainString()
+                + " bank=" + oneLine(transaction.getBank())
+                + " timestamp=" + transaction.getTimestamp()
+                + " provider=" + oneLine(provider)
                 + " fallback=" + decision.isFallbackUsed()
-                + " rules=" + decision.getAppliedRules()
+                + " rules=" + oneLine(decision.getAppliedRules().toString())
                 + " reason=" + oneLine(decision.getReason()));
     }
 
